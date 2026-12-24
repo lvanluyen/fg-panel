@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="FamilyGuard" />
+  <meta name="theme-color" content="#1d4ed8" />
+  <title>FamilyGuard — Phụ Huynh</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./icon-180.png" />
+  <link rel="icon" type="image/png" href="./icon-192.png" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    :root {
+      --primary: #1d4ed8;
+      --primary-dark: #1e40af;
+      --danger: #dc2626;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: calc(74px + env(safe-area-inset-bottom));
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 1000;
+      background: var(--primary);
+      color: #fff;
+      padding: calc(12px + env(safe-area-inset-top)) 16px 12px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+    }
+    header .top-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    header h1 { margin: 0; font-size: 18px; font-weight: 700; }
+    header .sub { font-size: 12px; opacity: 0.9; margin-top: 3px; word-break: break-all; }
+    .btn-logout {
+      background: rgba(255,255,255,0.18);
+      color: #fff;
+      border: 1px solid rgba(255,255,255,0.35);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .container { max-width: 720px; margin: 0 auto; padding: 12px; }
+    .card {
+      background: var(--card);
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 12px;
+      box-shadow: 0 1px 4px rgba(15,23,42,0.06);
+      border: 1px solid var(--border);
+    }
+    .hidden { display: none !important; }
+    label { display: block; font-size: 13px; font-weight: 600; margin: 10px 0 5px; color: #334155; }
+    input, select, textarea {
+      width: 100%;
+      padding: 11px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      font-size: 15px;
+      background: #fff;
+      color: var(--text);
+    }
+    .btn {
+      width: 100%;
+      padding: 12px 14px;
+      border: none;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      color: #fff;
+      background: var(--primary);
+      margin-top: 8px;
+    }
+    .btn:active { opacity: 0.85; }
+    .btn-secondary { background: #334155; }
+    .btn-success { background: #15803d; }
+    .btn-danger { background: var(--danger); }
+    .btn-sm { width: auto; padding: 7px 11px; font-size: 12px; margin-top: 0; }
+    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .row > .grow { flex: 1; min-width: 140px; }
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: #dbeafe;
+      color: #1e40af;
+    }
+    .muted { color: var(--muted); font-size: 12px; }
+    #map { height: 52vh; min-height: 300px; border-radius: 12px; overflow: hidden; border: 1px solid var(--border); }
+    .app-item {
+      border-bottom: 1px solid var(--border);
+      padding: 10px 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .app-item:last-child { border-bottom: none; }
+    .app-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .switch-wrap { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; }
+    .switch-wrap input[type="checkbox"] { width: 20px; height: 20px; margin: 0; }
+    .log-box {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      max-height: 280px;
+      overflow: auto;
+      font-size: 13px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    nav.tabbar {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 1000;
+      background: #fff;
+      border-top: 1px solid var(--border);
+      display: flex;
+      padding-bottom: env(safe-area-inset-bottom);
+      box-shadow: 0 -2px 10px rgba(0,0,0,0.06);
+    }
+    nav.tabbar button {
+      flex: 1;
+      border: none;
+      background: none;
+      padding: 10px 4px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    nav.tabbar button.active { color: var(--primary); border-top: 3px solid var(--primary); }
+    #toast {
+      position: fixed;
+      left: 50%;
+      bottom: calc(84px + env(safe-area-inset-bottom));
+      transform: translateX(-50%);
+      background: rgba(15,23,42,0.92);
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      z-index: 2000;
+      max-width: 90vw;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="top-row">
+      <h1>FamilyGuard</h1>
+      <button id="btnLogout" class="btn-logout hidden">Đổi nhóm</button>
+    </div>
+    <div id="headerSub" class="sub">Đăng nhập Phụ Huynh (iPhone / Web)</div>
+  </header>
+
+  <div class="container">
+    <!-- MAN HINH DANG NHAP -->
+    <section id="loginView" class="card">
+      <h2 style="margin:0 0 6px;font-size:17px;">Kích hoạt MÁY CHA MẸ</h2>
+      <p class="muted" style="margin:0 0 10px;">Nhập đúng Private Key và Mã nhóm gia đình giống trên máy phụ huynh Android.</p>
+      <label for="inKey">Private Key</label>
+      <input id="inKey" type="password" inputmode="numeric" placeholder="Nhập mã bảo mật (ví dụ: 091220)" />
+      <label for="inFamily">Mã nhóm gia đình (familyId)</label>
+      <input id="inFamily" type="text" placeholder="Nhập đúng mã nhóm trên Firebase" />
+      <label for="inParentName">Tên thiết bị phụ huynh</label>
+      <input id="inParentName" type="text" value="Me-iPhone" placeholder="Ví dụ: Me-iPhone" />
+      <button id="btnLogin" class="btn">KẾT NỐI VÀO NHÓM GIA ĐÌNH</button>
+      <div id="loginStatus" class="muted" style="margin-top:10px;"></div>
+    </section>
+
+    <!-- BANG DIEU KHIEN CHINH -->
+    <div id="mainView" class="hidden">
+      <div class="card">
+        <div class="row" style="justify-content:space-between;margin-bottom:6px;">
+          <strong style="font-size:14px;">Chọn máy con</strong>
+          <span id="childStatusBadge" class="badge">Đang tải...</span>
+        </div>
+        <select id="childSelect"></select>
+        <div id="childMeta" class="muted" style="margin-top:8px;">Chưa có dữ liệu máy con.</div>
+      </div>
+
+      <!-- TAB 1: BAN DO -->
+      <section id="tabMap" class="tab-panel">
+        <div class="card">
+          <div id="map"></div>
+          <div class="row" style="margin-top:10px;">
+            <button id="btnFetchGps" class="btn grow">Lấy GPS ngay</button>
+            <button id="btnGoogleMaps" class="btn btn-success grow">Chỉ đường Google Maps</button>
+          </div>
+        </div>
+        <div class="card">
+          <strong style="font-size:14px;">Ghi chú vị trí trên bản đồ</strong>
+          <p class="muted" style="margin:4px 0 8px;">Chạm vào bản đồ để lấy tọa độ hoặc để trống để dùng tọa độ máy con đang chọn.</p>
+          <input id="inNoteTitle" type="text" placeholder="Ví dụ: Trường học, Nhà bà ngoại..." />
+          <div class="row" style="margin-top:8px;">
+            <input id="inNoteLat" class="grow" type="text" placeholder="Vĩ độ (Lat)" />
+            <input id="inNoteLng" class="grow" type="text" placeholder="Kinh độ (Lng)" />
+          </div>
+          <button id="btnAddNote" class="btn btn-secondary">Lưu ghi chú lên bản đồ</button>
+          <div id="notesList" class="muted" style="margin-top:10px;"></div>
+        </div>
+      </section>
+
+      <!-- TAB 2: QUAN TRI APP -->
+      <section id="tabApps" class="tab-panel hidden">
+        <div class="card">
+          <div class="row" style="justify-content:space-between;">
+            <label class="switch-wrap" style="margin:0;">
+              <input id="swBlockInstall" type="checkbox" />
+              Chặn cài đặt ứng dụng mới
+            </label>
+            <button id="btnSyncApps" class="btn btn-sm">Quét lại DS app</button>
+          </div>
+          <input id="inSearchApp" type="search" placeholder="Tìm nhanh tên ứng dụng..." style="margin-top:10px;" />
+        </div>
+        <div id="appsContainer" class="card">
+          <div class="muted">Chưa có danh sách ứng dụng. Bấm "Quét lại DS app" để đồng bộ từ máy con.</div>
+        </div>
+      </section>
+
+      <!-- TAB 3: NHAT KY -->
+      <section id="tabLogs" class="tab-panel hidden">
+        <div class="card">
+          <div class="row">
+            <input id="inLogDate" class="grow" type="date" />
+            <button id="btnLoadLogs" class="btn btn-sm">Xem nhật ký</button>
+            <button id="btnSyncLogs" class="btn btn-secondary btn-sm">Đồng bộ ngay</button>
+          </div>
+        </div>
+        <div id="logsContainer" class="card">
+          <div class="muted">Chọn ngày rồi bấm "Xem nhật ký".</div>
+        </div>
+      </section>
+
+      <!-- TAB 4: DIEU KHIEN NHANH -->
+      <section id="tabControl" class="tab-panel hidden">
+        <div class="card">
+          <strong style="font-size:14px;">Khóa & Điều khiển khẩn cấp</strong>
+          <button id="btnLockScreen" class="btn">Khóa màn hình máy con ngay lập tức</button>
+        </div>
+        <div class="card">
+          <strong style="font-size:14px;">Cài đặt APK từ xa</strong>
+          <label for="inApkUrl">Đường dẫn tải trực tiếp file .apk (HTTPS)</label>
+          <input id="inApkUrl" type="url" placeholder="https://..." />
+          <button id="btnInstallApk" class="btn btn-secondary">Gửi lệnh cài đặt APK</button>
+        </div>
+        <div class="card">
+          <strong style="font-size:14px;color:var(--danger);">Vùng nguy hiểm</strong>
+          <p class="muted" style="margin:4px 0 8px;">Gỡ quyền Device Owner và ứng dụng FamilyGuard trên máy con đang chọn (yêu cầu nhập lại Private Key).</p>
+          <button id="btnUninstallChildGuard" class="btn btn-danger">Gỡ ứng dụng giám sát trên máy con</button>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <nav id="tabbar" class="tabbar hidden">
+    <button data-tab="tabMap" class="active">Bản đồ</button>
+    <button data-tab="tabApps">Ứng dụng</button>
+    <button data-tab="tabLogs">Nhật ký</button>
+    <button data-tab="tabControl">Điều khiển</button>
+  </nav>
+
+  <div id="toast" class="hidden"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
