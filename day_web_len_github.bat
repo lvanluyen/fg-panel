@@ -33,7 +33,7 @@ if "!REMOTE_URL!"=="" (
 git add -A
 git diff --cached --quiet
 if errorlevel 1 (
-    git commit -m "Cap nhat FamilyGuard-Web v2.2.0 ho tro Video Call Safari iOS"
+    git commit -m "Cap nhat FamilyGuard-Web v2.5.1 ho tro Video Call Safari iOS"
 )
 
 git push -u origin main

@@ -6,6 +6,7 @@ import {
   doc,
   setDoc,
   getDoc,
+  getDocs,
   deleteDoc,
   onSnapshot,
   query,
@@ -21,7 +22,7 @@ import {
   onChildAdded,
   off
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
-import { firebaseConfig, COMMAND_TYPES } from "./firebase-config.js?v=220";
+import { firebaseConfig, COMMAND_TYPES } from "./firebase-config.js?v=251";
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
@@ -191,19 +192,43 @@ function focusSelectedChildOnMap() {
 
 function updateSelectedChildUI() {
   const c = getSelectedChild();
+  const alertBox = $("childHealthAlert");
   if (!c) {
     $("childStatusBadge").textContent = "Chưa có máy con";
     $("childMeta").textContent = "Hãy cài FamilyGuard lên máy con cùng Mã nhóm.";
+    if (alertBox) alertBox.classList.add("hidden");
     return;
   }
   const lat = getLat(c);
   const lng = getLng(c);
   const net = c.networkType || "UNKNOWN";
+  const osTxt = c.androidVersion ? ` • Android ${c.androidVersion}` : "";
+  const verTxt = c.appVersion ? ` • v${c.appVersion}` : "";
+  const modeTxt = c.protectionMode || (c.isDeviceOwner ? "DEVICE OWNER" : "CHẾ ĐỘ THƯỜNG");
   $("childStatusBadge").textContent = `Pin ${getBattery(c)} • ${net}`;
   $("childMeta").textContent =
     `Cập nhật: ${fmtTime(getLastSeen(c))}` +
     (lat || lng ? ` • GPS: ${lat.toFixed(5)}, ${lng.toFixed(5)} (±${Math.round(c.accuracyMeters || 0)}m)` : " • Chưa có GPS") +
-    ` • Device Owner: ${c.isDeviceOwner ? "ĐÃ BẬT" : "CHƯA BẬT"}`;
+    ` • ${modeTxt}${osTxt}${verTxt}`;
+
+  const missingCount = Number(c.missingPermissionsCount || 0);
+  const osNeedCheck = !!c.osUpdatedNeedsCheck;
+  const healthErr = (c.lastHealthError || "").trim();
+  if (alertBox && (missingCount > 0 || osNeedCheck || healthErr)) {
+    alertBox.classList.remove("hidden");
+    $("childHealthAlertTitle").textContent = osNeedCheck
+      ? `Máy ${c.displayName} vừa cập nhật hệ điều hành!`
+      : (missingCount > 0
+          ? `Máy ${c.displayName} đang thiếu ${missingCount} quyền`
+          : `Máy ${c.displayName} vừa báo lỗi hệ thống`);
+    const parts = [];
+    if (c.missingPermissionsSummary) parts.push(`Thiếu: ${c.missingPermissionsSummary}`);
+    if (healthErr) parts.push(`Lỗi: ${healthErr}`);
+    $("childHealthAlertBody").textContent = parts.join(" • ") || "Hãy kiểm tra lại quyền hoạt động trên máy con.";
+  } else if (alertBox) {
+    alertBox.classList.add("hidden");
+  }
+
   focusSelectedChildOnMap();
   subscribeApps(selectedChildId);
 }
@@ -821,15 +846,31 @@ $("btnInstallApk").addEventListener("click", async () => {
   toast("Đã gửi lệnh tải & cài đặt APK từ xa.");
 });
 
+$("btnSendChildPermAlert").addEventListener("click", async () => {
+  const c = getSelectedChild();
+  if (!c) return;
+  await sendCommand(c.deviceId, COMMAND_TYPES.APPLY_HARDENING, {}, 120_000);
+  toast(`Đã gửi thông báo cấp lại quyền sang máy ${c.displayName}.`);
+});
+
 $("btnDeleteOldChild").addEventListener("click", async () => {
   const c = getSelectedChild();
   if (!c) return;
-  if (!confirm(`Xóa máy cũ "${c.displayName}" khỏi danh sách hiển thị? (Chỉ dùng cho máy đã gỡ app cũ)`)) return;
+  const info = `Tên: ${c.displayName} (Pin ${getBattery(c)} - ${c.networkType || "?"})`;
+  if (!confirm(`Xóa máy cũ khỏi danh sách nhóm trên cả Android & iPhone?\n${info}\n(Chỉ dùng cho máy cũ/trùng tên)`)) return;
   try {
+    // Don sach du lieu phu apps/commands/logs neu Firestore Rules cho phep
+    for (const sub of ["apps", "commands", "logs"]) {
+      try {
+        const subSnap = await getDocs(collection(db, "families", profile.familyId, "devices", c.deviceId, sub));
+        await Promise.all(subSnap.docs.map((d) => deleteDoc(d.ref)));
+      } catch {}
+    }
     await deleteDoc(doc(db, "families", profile.familyId, "devices", c.deviceId));
-    toast(`Đã xóa ${c.displayName} khỏi danh sách.`);
+    selectedChildId = "";
+    toast(`Đã xóa "${c.displayName}" khỏi danh sách nhóm!`);
   } catch (err) {
-    toast("Không xóa trực tiếp được từ Web (do Rules): hãy xóa trong Firebase Console -> Firestore -> devices.");
+    toast("Chưa xóa được do Firestore Rules (" + err.message + "). Hãy Publish Rules mới trên Firebase Console.");
   }
 });
 
@@ -849,7 +890,7 @@ window.addEventListener("beforeunload", () => {
 });
 
 if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("./sw.js?v=220").catch(() => {});
+  navigator.serviceWorker.register("./sw.js?v=251").catch(() => {});
 }
 
 onAuthStateChanged(auth, (user) => {

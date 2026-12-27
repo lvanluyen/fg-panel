@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-title" content="FamilyGuard" />
   <meta name="theme-color" content="#1d4ed8" />
   <title>FamilyGuard — Phụ Huynh (iOS)</title>
-  <link rel="manifest" href="./manifest.json?v=220" />
+  <link rel="manifest" href="./manifest.json?v=251" />
   <link rel="apple-touch-icon" href="./icon-180.png" />
   <link rel="icon" type="image/png" href="./icon-192.png" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
@@ -266,6 +266,11 @@
         </div>
         <select id="childSelect"></select>
         <div id="childMeta" class="muted" style="margin-top:8px;">Chưa có dữ liệu máy con.</div>
+        <div id="childHealthAlert" class="hidden" style="margin-top:10px;padding:10px 12px;border-radius:10px;background:#fee2e2;border:1px solid #fecaca;color:#7f1d1d;font-size:13px;">
+          <strong id="childHealthAlertTitle" style="display:block;color:#b91c1c;">Cảnh báo máy con</strong>
+          <div id="childHealthAlertBody" style="margin-top:4px;line-height:1.4;"></div>
+          <button id="btnSendChildPermAlert" class="btn btn-danger btn-sm" style="margin-top:8px;">Gửi thông báo cấp lại quyền sang máy con</button>
+        </div>
       </div>
 
       <section id="tabMap" class="tab-panel">
@@ -383,6 +388,6 @@
   <div id="toast" class="hidden"></div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script type="module" src="./app.js?v=220"></script>
+  <script type="module" src="./app.js?v=251"></script>
 </body>
 </html>
